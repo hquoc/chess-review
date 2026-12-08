@@ -1,20 +1,25 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chess Game Review</title>
+<title>Analiza partii szachowych</title>
+<meta name="claude:search" content="Przeglądarka i analiza partii szachowych z zakładkami dla kolejnych partii z botami. Każda partia ma szachownicę, listę ruchów i komentarze trenera przy ważnych ruchach, a silnik Stockfish w przeglądarce może dodać ocenę każdego ruchu, wykres przewagi, celność graczy i szacowane Elo z samych ruchów. Przypomina tryb analizy partii na serwisach szachowych.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: input strip on top, then board on the left and the review (scores, chart, moves) on the right. */
+/* VOICE: notes trenera szachowego, rzeczowy
+   IDEA: zeszyt partii z zakładkami, w każdej szachownica i komentarze
+   PICTURE: szachownica z paskiem oceny
+   COLOUR and TYPE: zielony akcent, pomarańczowe kropki komentarzy; Outfit + IBM Plex
+   LAYOUT: zakładki partii u góry, szachownica z lewej, komentarz i analiza z prawej */
 :root{
-  --bg:#f2f5f4; --surface:#ffffff; --ink:#16211f; --muted:#5a6966; --line:#d7dedc; --accent:#0f6e63; --accent-ink:#ffffff;
+  --bg:#f2f5f4; --surface:#ffffff; --ink:#16211f; --muted:#5a6966; --line:#d7dedc; --accent:#0f6e63; --accent-ink:#ffffff; --note:#e8641c;
   --sq-light:#e6eae1; --sq-dark:#7c9a90; --sq-hl:rgba(240,196,60,.55);
   --chart-white:#f4f6f5; --chart-black:#39443f;
   --best:#2f8f43; --excellent:#55a567; --good:#7e9a86; --inaccuracy:#c99a10; --mistake:#dd7718; --miss:#e0567c; --blunder:#cf3636;
-  --cell:max(34px,min(calc((100vh - 200px)/8),calc((66vw - 70px)/8)));
-  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --cell:max(34px,min(calc((100vh - 240px)/8),calc((66vw - 70px)/8)));
+  --display:"Outfit","Segoe UI",system-ui,sans-serif;
   --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
 }
@@ -35,9 +40,13 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
 .wrap{max-width:1800px;margin:0 auto;padding:14px 16px 40px;display:flex;flex-direction:column;gap:16px}
 header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
-h1{font-family:var(--display);font-weight:700;font-size:28px;margin:0;letter-spacing:-.01em}
+h1{font-family:var(--display);font-weight:700;font-size:28px;margin:0}
 h2{font-family:var(--display);font-weight:500;font-size:17px;margin:0 0 10px;text-wrap:balance}
 .pill{font-size:12.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{min-height:42px;padding:0 16px;border-radius:10px;font-weight:600}
+.tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tabs .res{font-weight:400;opacity:.8;margin-left:6px;font-size:12.5px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
 textarea{width:100%;min-height:70px;resize:vertical;font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
@@ -60,7 +69,7 @@ button:disabled{opacity:.5;cursor:default}
 .boardrow{display:flex;gap:8px;justify-content:center}
 .evalbar{width:18px;border-radius:5px;overflow:hidden;background:var(--chart-black);border:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end;flex:none}
 .evalbar>i{display:block;background:var(--chart-white);height:50%;transition:height .2s}
-@media (prefers-reduced-motion:reduce){.evalbar>i{transition:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .boardwrap{flex:none;display:flex;justify-content:center}
 .boardbox{position:relative;width:calc(var(--cell)*8 + 2px);flex:none}
 .board{display:grid;grid-template-columns:repeat(8,var(--cell));grid-template-rows:repeat(8,var(--cell));border-radius:6px;overflow:hidden;border:1px solid var(--line)}
@@ -71,13 +80,25 @@ button:disabled{opacity:.5;cursor:default}
 .pw{color:#fdfdfb;-webkit-text-stroke:calc(var(--cell)*.045) #1d2422}
 .pb{color:#1d2422;-webkit-text-stroke:calc(var(--cell)*.02) #eef2f0}
 .arrow{position:absolute;inset:1px;width:calc(100% - 2px);height:calc(100% - 2px);pointer-events:none}
-.nav{display:flex;gap:8px;align-items:center;margin-top:10px}
-.nav button{padding:6px 12px;font-family:var(--mono)}
+.nav{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.nav button{padding:6px 12px;font-family:var(--mono);min-height:40px}
 .nav .evaltxt{margin-left:auto;font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
 .caption{margin-top:10px;min-height:44px;font-size:14px;max-width:calc(var(--cell)*8 + 28px)}
+.comment{border-left:4px solid var(--note);background:var(--bg);border-radius:0 8px 8px 0;padding:10px 12px;margin-top:8px;font-size:14.5px}
+.comment .h{font-weight:600;margin-bottom:4px}
+.comment.bad{border-color:var(--blunder)}.comment.good{border-color:var(--best)}
+.engline{font-size:13.5px;color:var(--muted);margin-top:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 9px;color:#fff;white-space:nowrap}
 .c-best{background:var(--best)} .c-excellent{background:var(--excellent)} .c-good{background:var(--good)}
 .c-inaccuracy{background:var(--inaccuracy)} .c-mistake{background:var(--mistake)} .c-miss{background:var(--miss)} .c-blunder{background:var(--blunder)}
+.c-none{background:var(--line)}
+.elo{display:flex;flex-direction:column;gap:12px}
+.elo .who{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+.elo .val{font-family:var(--display);font-weight:700;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scale{position:relative;height:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;margin-top:4px}
+.scale i{position:absolute;top:-1px;bottom:-1px;background:var(--accent);border-radius:6px;opacity:.85}
+.scale b{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--note);border-radius:2px}
+.ticks{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
 .players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .player{border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
 .player .nm{font-weight:600;overflow-wrap:anywhere}
@@ -101,6 +122,7 @@ td:nth-child(2){text-align:left}
 .moves button{border:0;background:none;text-align:left;padding:5px 8px;border-radius:5px;display:flex;align-items:center;gap:7px;font-weight:600;width:max-content;max-width:100%}
 .moves button:hover{background:var(--line)}
 .moves button.cur{background:var(--accent);color:var(--accent-ink)}
+.moves .cm{color:var(--note);font-size:11px}
 .fig{font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",sans-serif;font-size:1.25em;line-height:1;margin-right:-3px}
 .inputbox summary{cursor:pointer;font-size:13px;color:var(--muted);margin-bottom:8px}
 .dot{width:9px;height:9px;border-radius:50%;flex:none}
@@ -115,44 +137,46 @@ details p{margin:8px 0 0;max-width:65ch}
 <body>
 <div class="wrap">
   <header>
-    <h1>Chess Game Review</h1>
-    <span class="pill" id="engpill">Engine: loading…</span>
+    <h1>Analiza partii</h1>
+    <span class="pill" id="engpill">Silnik: ładowanie…</span>
   </header>
+  <nav class="tabs" id="tabs" aria-label="Partie"></nav>
 
   <div class="main" id="main">
     <div class="col boardcol">
       <section class="card">
         <div class="boardrow">
-          <div class="evalbar" id="evalbar" title="White's winning chances"><i></i></div>
+          <div class="evalbar" id="evalbar" title="Szanse białych"><i></i></div>
           <div class="boardwrap"><div class="boardbox"><div class="board" id="board"></div><svg class="arrow" id="arrow" viewBox="0 0 8 8"></svg></div></div>
         </div>
         <div class="nav">
-          <button id="first" aria-label="First position">|&lt;</button>
-          <button id="prev" aria-label="Previous move">&lt;</button>
-          <button id="next" aria-label="Next move">&gt;</button>
-          <button id="last" aria-label="Last position">&gt;|</button>
-          <button id="flip">Flip</button>
+          <button id="first" aria-label="Początek">|&lt;</button>
+          <button id="prev" aria-label="Poprzedni ruch">&lt;</button>
+          <button id="next" aria-label="Następny ruch">&gt;</button>
+          <button id="last" aria-label="Koniec">&gt;|</button>
+          <button id="nextc" aria-label="Następny komentarz" title="Następny komentarz"><span style="color:var(--note)">●</span>&gt;</button>
+          <button id="flip">Obróć</button>
           <span class="evaltxt" id="evaltxt"></span>
         </div>
         <div class="caption" id="caption"></div>
       </section>
       <section class="card" id="linescard">
-        <h2>Best lines</h2>
+        <h2>Najlepsze warianty</h2>
         <div class="lines" id="lines"></div>
       </section>
     </div>
 
     <div class="col">
   <section class="card">
-    <details class="inputbox" id="inputbox" open><summary>Paste a PGN (whole game) or a FEN (single position)</summary>
-    <textarea id="input" spellcheck="false" aria-label="PGN or FEN" placeholder="1. e4 e5 2. Nf3 Nc6 ...   or   rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"></textarea></details>
+    <details class="inputbox" id="inputbox" open><summary>Wklej PGN (całą partię) albo FEN (jedną pozycję)</summary>
+    <textarea id="input" spellcheck="false" aria-label="PGN albo FEN" placeholder="1. e4 e5 2. Nf3 Nc6 ...   albo   rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"></textarea></details>
     <div class="controls">
-      <label for="depth">Depth</label>
+      <label for="depth">Głębokość</label>
       <select id="depth">
-        <option value="8">8 (fastest)</option><option value="10">10</option><option value="12" selected>12</option>
-        <option value="14">14</option><option value="16">16 (slow)</option>
+        <option value="8">8 (najszybciej)</option><option value="10">10</option><option value="12" selected>12</option>
+        <option value="14">14</option><option value="16">16 (wolno)</option>
       </select>
-      <button class="primary" id="go">Analyze</button>
+      <button class="primary" id="go">Analizuj silnikiem</button>
       <button id="stop" class="hide">Stop</button>
       <span class="status" id="status"></span>
     </div>
@@ -161,33 +185,44 @@ details p{margin:8px 0 0;max-width:65ch}
 
     <div class="col" id="review">
       <section class="card">
-        <h2 id="gametitle">Review</h2>
+        <h2 id="gametitle">Partia</h2>
+        <p class="note" id="gamemeta" style="margin:0 0 10px"></p>
         <div class="players" id="players"></div>
         <p class="note" id="source"></p>
       </section>
+      <section class="card" id="elocard">
+        <h2>Szacowane Elo graczy (tylko na podstawie ruchów)</h2>
+        <div class="elo" id="elo"></div>
+        <p class="note" id="elonote"></p>
+      </section>
+      <section class="card" id="cmcard">
+        <h2>Komentarze trenera</h2>
+        <ul class="moments" id="cmlist"></ul>
+        <p class="note">Analiza ręczna, bez silnika – warianty są przybliżone. Silnik (przycisk „Analizuj silnikiem”) doda ocenę każdego ruchu.</p>
+      </section>
       <section class="card">
-        <h2>Moves</h2>
+        <h2>Ruchy</h2>
         <div class="moves" id="moves"></div>
       </section>
-      <section class="card">
-        <h2>Evaluation</h2>
+      <section class="card eng">
+        <h2>Ocena pozycji</h2>
         <div class="chartbox" id="chart"></div>
-        <p class="note">The light area is White's winning chance after each move. The middle line is an equal game. Dots mark inaccuracies, mistakes, misses and blunders. Click to jump to a move.</p>
+        <p class="note">Jasne pole to szanse białych po każdym ruchu. Środkowa linia to pozycja równa. Kropki oznaczają niedokładności, błędy, przeoczenia i poważne błędy. Kliknij, żeby przejść do ruchu.</p>
       </section>
-      <section class="card">
-        <h2>Move quality</h2>
+      <section class="card eng">
+        <h2>Jakość ruchów</h2>
         <table id="counts"></table>
       </section>
-      <section class="card">
-        <h2>Key moments</h2>
+      <section class="card eng">
+        <h2>Kluczowe momenty według silnika</h2>
         <ul class="moments" id="moments"></ul>
       </section>
       <section class="card">
         <details>
-          <summary>How the numbers are calculated</summary>
-          <p>Each engine score is turned into a winning chance. A move's cost is how much winning chance it gives away compared with the engine's best move. Up to 2% lost is Excellent, up to 5% Good, up to 10% an Inaccuracy, up to 20% a Mistake, more is a Blunder. A move that matches the engine's first choice is Best.</p>
-          <p>A Miss is a move that costs more than 10% right after the opponent's own mistake, miss or blunder, while the position stays playable. In other words, a chance to punish an error that was not taken.</p>
-          <p>Accuracy is a 0 to 100 score built from those costs, with sharp positions weighted more. It follows the published Lichess formula, so expect a few points of difference from chess.com, which keeps its exact formula private. Average loss is the mean centipawn loss per move.</p>
+          <summary>Jak liczone są wyniki silnika</summary>
+          <p>Każda ocena silnika jest zamieniana na szansę wygranej. Koszt ruchu to ile szansy wygranej oddaje w porównaniu z najlepszym ruchem silnika. Do 2% to Świetny, do 5% Dobry, do 10% Niedokładność, do 20% Błąd, więcej to Poważny błąd. Ruch zgodny z pierwszym wyborem silnika to Najlepszy.</p>
+          <p>Przeoczenie to ruch kosztujący ponad 10% zaraz po błędzie przeciwnika, gdy pozycja dalej jest grywalna – niewykorzystana szansa na ukaranie błędu.</p>
+          <p>Celność to wynik 0–100 liczony z tych kosztów, z większą wagą dla ostrych pozycji. Wzór jest taki jak opublikowany przez Lichess, więc wynik może się różnić o kilka punktów od chess.com, który nie publikuje swojego wzoru. Średnia strata to średnia strata w setnych częściach piona na ruch.</p>
         </details>
       </section>
     </div>
@@ -198,6 +233,83 @@ details p{margin:8px 0 0;max-width:65ch}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script>
 "use strict";
+/* ---------- partie z komentarzami: nowa partia = nowy wpis na końcu tej listy ---------- */
+const GAMES = [
+{id:"poziom-35", elo:{w:[1100,1500],b:[1200,1800],why:"Białe: poprawny debiut, ale trzy osłabiające ruchy z rzędu (g3, h4, Nf4) i poddanie w pozycji, której dało się bronić. Czarne: spokojna, rozsądna gra bez błędów, ale partia jest za krótka (20 ruchów), żeby pokazać więcej – stąd szeroki przedział."},
+ tab:"Poziom 35", res:"0-1", white:"Hung", black:"Rival · Level 35", result:"0-1", date:"2026.12.07",
+ meta:"7.12.2026 · Obrona słowiańska · poddana w 20. ruchu",
+ start:"Partia przegrana przez poddanie w pozycji, której dało się bronić. Kluczowe są ruchy 16. g3, 20. Nf4 i obrona 21. Bd1!, której zabrakło.",
+ pgn:"1. d4 c6 2. c4 d5 3. Nc3 dxc4 4. Bf4 Nf6 5. e3 e6 6. Bxc4 Bd6 7. Bxd6 Qxd6 8. Nge2 Nbd7 9. a3 b5 10. Bb3 Nb6 11. Qc2 Nbd5 12. Ne4 Nxe4 13. Qxe4 O-O 14. O-O Nf6 15. Qc2 Ng4 16. g3 e5 17. dxe5 Qxe5 18. Qc3 Qh5 19. h4 Nf6 20. Nf4 Qf3",
+ c:{
+ 30:{t:"info",h:"Groźba mata",x:"Skoczek na g4 razem z hetmanem na d6 grozi <b>Qxh2#</b> – przekątna d6–h2 jest otwarta, bo gońce zostały wymienione. Trzeba się bronić."},
+ 31:{t:"bad",h:"Obrona, która osłabia króla",x:"g3 broni przed matem, ale zostawia dziury na polach <b>f3 i h3</b>, a goniec, który mógłby je pilnować, już został wymieniony. Właśnie na f3 wejdzie później hetman.<br><br>Lepiej <b>16. Nf4</b> albo <b>16. Ng3</b>: skoczek zamyka przekątną d6–h2 i niczego nie osłabia."},
+ 37:{t:"bad",h:"Kolejne osłabienie",x:"h4 przegania skoczka z g5, ale król ma jeszcze mniej osłony. Hetman z h5 dostaje prostą drogę na f3 po przekątnej h5–g4–f3."},
+ 39:{t:"bad",h:"Wpuszczasz hetmana na f3",x:"Po Nf4 pole f3 jest niebronione i hetman od razu tam wchodzi. Lepsze było <b>20. Bd1</b> (goniec pilnuje f3) albo 20. Qd3."},
+ 40:{t:"info",h:"Groźne, ale do obrony – poddanie było za wcześnie",x:"Czarne grożą <b>21…Bh3</b> i potem <b>Qg2#</b> – przekątna c8–h3 jest pusta. Materiał jest jednak równy, a obrona istnieje: <b>21. Bd1!</b> atakuje hetmana po przekątnej d1–e2–f3. Hetman musi odejść (np. 21…Qe4), a po 22. Bf3 lub Be2 białe pola wokół króla są zamknięte.<br><br><b>Jak na to wpaść:</b> gdy przeciwnik grozi, najpierw szukaj ruchu, który atakuje grożącą figurę – zyskujesz tempo i często cała groźba znika."}
+ }},
+{id:"poziom-39", elo:{w:[1300,1700],b:[800,1300],why:"Białe: zbieranie pionów, dobre widełki 18. Nc6 i czysta sekwencja matowa, ale niepotrzebne oddanie jakości (24. cxd4) i długa realizacja przewagi. Czarne: dziwny debiut (Qa5, c4) i hetman oddany za darmo w 18. ruchu – taki błąd ciągnie ocenę mocno w dół."},
+ tab:"Poziom 39", res:"1-0", white:"Hung", black:"Rival · Level 39", result:"1-0", date:"2026.12.08",
+ meta:"8.12.2026 · Obrona Benoni (Woozle) · mat w 47. ruchu",
+ start:"Bot zagrał słaby debiut, a w 18. ruchu oddał hetmana (18…Qe5??) po twoich widełkach 18. Nc6. Dalej spokojnie zamieniłeś przewagę na mata.",
+ pgn:"1. d4 c5 2. d5 Nf6 3. Nc3 Qa5 4. Bg5 c4 5. Bxf6 gxf6 6. e4 e6 7. Bxc4 exd5 8. Bxd5 d6 9. Ne2 Bg4 10. O-O Nd7 11. Bxb7 Rb8 12. Bd5 Rxb2 13. Rb1 Bxe2 14. Nxe2 Rxb1 15. Qxb1 Nb6 16. Bb3 Be7 17. Nd4 O-O 18. Nc6 Qe5 19. Nxe5 dxe5 20. Rd1 Bc5 21. h3 Bd4 22. Rd3 Nd7 23. c3 Nc5 24. cxd4 Nxd3 25. Qxd3 exd4 26. Qxd4 Kg7 27. Qxa7 Rd8 28. f3 Rd2 29. Kh2 Kg6 30. Qe3 Rd7 31. a4 Rb7 32. Bc4 Rb4 33. Bb5 Rb2 34. a5 Ra2 35. a6 Ra5 36. Qb6 Ra1 37. Bc6 Kg5 38. a7 f5 39. a8=Q Rxa8 40. Bxa8 fxe4 41. fxe4 f5 42. exf5 Kxf5 43. Qf2+ Kg5 44. h4+ Kh5 45. Bf3+ Kg6 46. Qg3+ Kh6 47. Qg5#",
+ c:{
+ 6:{t:"info",h:"Dziwny ruch hetmanem",x:"Qa5 wiąże skoczka c3 z królem e1 po przekątnej a5–b4–c3–d2–e1. Ale hetman wychodzi bardzo wcześnie i później będzie tracił tempa."},
+ 8:{t:"info",h:"Słaby ruch bota",x:"c4 zostawia piona bez obrony. Za chwilę zbierzesz go gońcem (7. Bxc4)."},
+ 9:{t:"good",h:"Rozbijasz piony",x:"Bxf6 i po gxf6 czarne mają rozbite piony na skrzydle królewskim. To trwała słabość, która później pomoże ci w ataku na króla."},
+ 13:{t:"good",h:"Zbierasz piona",x:"Goniec bierze niebronionego piona c4. Jesteś pionem do przodu."},
+ 21:{t:"good",h:"Kolejny pion",x:"Bxb7 bierze następnego piona. Trzeba tylko pamiętać, że goniec na b7 może zostać zaatakowany – i rzeczywiście po 11…Rb8 musisz się cofnąć."},
+ 24:{t:"info",h:"Bot odzyskuje materiał",x:"Wieża bierze piona b2. Część przewagi znika, ale pozycja czarnych dalej jest gorsza przez słabe piony."},
+ 35:{t:"good",h:"! Widełki skoczkiem",x:"Skoczek z c6 atakuje jednocześnie hetmana na a5 i gońca na e7. Czarne muszą coś oddać."},
+ 36:{t:"bad",h:"?? Hetman pod bicie",x:"Hetman ucieka na e5 – a to pole też atakuje skoczek z c6 (skoczek bije na a5, a7, b4, b8, d4, d8, <b>e5</b>, e7). Hetman ginie za darmo.<br><br>Normalne było <b>18…Qc7</b> (atak na skoczka, po 19. Nxe7+ Qxe7 wymiana i równa gra) albo 18…Qc5.<br><br>Wygląda to na błąd celowo „wstawiony” przez twórców bota, a nie na słabe liczenie – to moje przypuszczenie, Take Take Take nie publikuje, jak działają ich boty."},
+ 37:{t:"good",h:"Zabierasz hetmana",x:"Masz hetmana za skoczka. Partia jest wygrana – teraz tylko spokojnie i bez prezentów."},
+ 47:{t:"info",h:"Oddajesz jakość",x:"Po 23…Nc5 wieża na d3 była atakowana. cxd4 bierze gońca, ale wieża ginie (Nxd3) – oddajesz wieżę za gońca. Prościej było przesunąć wieżę (np. <b>24. Rf3</b>): goniec na d4 i tak był atakowany przez piona c3 i musiałby uciekać. Przewaga jest tak duża, że nic się nie stało."},
+ 61:{t:"info",h:"Długa droga do wygranej",x:"Od tego miejsca przez osiem ruchów pchasz piona a. To działa, ale z hetmanem i gońcem przeciw wieży szybciej jest od razu atakować hetmanem słabego króla i piony czarnych."},
+ 77:{t:"info",h:"Nowy hetman od razu oddany",x:"a8=Q i po Rxa8 Bxa8 wymieniasz piona na wieżę. To w porządku – zostaje hetman i goniec przeciw samym pionom – ale można było to zrobić krócej."},
+ 85:{t:"good",h:"Początek siatki matowej",x:"Od tego szacha każdy ruch jest wymuszający: Qf2+, h4+, Bf3+, Qg3+ i Qg5#. Król czarnych jest spychany na skraj szachownicy."},
+ 93:{t:"good",h:"# Mat",x:"Hetman na g5 jest broniony przez piona h4. Król na h6 nie ma pól: g6, g7 i h5 kryje hetman, a na h7 stoi jego własny pion. Ładnie zagrana sekwencja matowa."}
+ }},
+{id:"poziom-40", elo:{w:[1400,1800],b:[1100,1500],why:"Białe: sensowny system londyński, dobra wymiana hetmanów, szybko wykorzystany błąd (20. Rc1!) i poprawna końcówka zakończona matem skoczkiem; trochę za długie manewrowanie. Czarne: przez 18 ruchów grały rozsądnie, ale strata tempa (5…c5) i jeden błąd za figurę."},
+ tab:"Poziom 40", res:"1-0", white:"Hung", black:"Rival · Level 40", result:"1-0", date:"2026.12.08",
+ meta:"8.12.2026 · Queen's Pawn Game (system londyński) · mat w 42. ruchu",
+ start:"Najważniejszy moment partii to ruchy 19…Bc2?? i 20. Rc1!",
+ pgn:"1. d4 c6 2. Nf3 d5 3. Bf4 Bf5 4. e3 e6 5. Nbd2 c5 6. c3 cxd4 7. cxd4 Nc6 8. Rc1 Nf6 9. Bb5 Qb6 10. Bxc6+ bxc6 11. Qb3 Qxb3 12. axb3 Rc8 13. Ne5 c5 14. dxc5 Rxc5 15. Rxc5 Bxc5 16. O-O O-O 17. h3 Rb8 18. g4 Be4 19. f3 Bc2 20. Rc1 Bxb3 21. Rxc5 Ba4 22. b3 Be8 23. Bg5 Nd7 24. Nxd7 Bxd7 25. Bf4 Rb7 26. Kf2 h6 27. h4 Kh7 28. Ke2 f6 29. Rc7 Rxc7 30. Bxc7 a6 31. Ba5 Bb5+ 32. Kf2 Kg6 33. b4 h5 34. Kg3 hxg4 35. fxg4 f5 36. g5 e5 37. Nf3 e4 38. Nd4 Bc4 39. Kf4 Kh5 40. Kg3 g6 41. Ne6 Bb5 42. Ng7#",
+ c:{
+ 10:{t:"info",h:"Strata tempa",x:"Czarne zagrały wcześniej 1…c6, a teraz c5 – ten sam pion idzie dwa razy, zamiast od razu na c5. Bot oddaje białym tempo w rozwoju."},
+ 19:{t:"good",h:"Zdwojone piony czarnych",x:"Wymiana gońca na skoczka zostawia czarnym słabe, zdwojone piony na linii c. To trwała przewaga w strukturze, ważna szczególnie w końcówce."},
+ 21:{t:"good",h:"Wymuszona wymiana hetmanów",x:"Qb3 proponuje wymianę hetmanów. Po niej gra przechodzi w końcówkę, w której twoja lepsza struktura pionów liczy się jeszcze bardziej."},
+ 30:{t:"info",h:"Goniec bez obrony na linii c",x:"Goniec staje na c5 i nikt go nie broni, a linia c jest półotwarta. Na razie nic się nie dzieje, ale to cel na później – dokładnie ten goniec przegra partię."},
+ 36:{t:"info",h:"Goniec na polu do wyganiania",x:"Po g4 goniec musiał odejść z f5, ale na e4 od razu może go wygonić pion f3. Lepiej od razu Bg6."},
+ 37:{t:"good",h:"Wyganiasz gońca z tempem",x:"f3 atakuje gońca na e4 i zmusza go do kolejnej decyzji. Prosty ruch, który zmusza bota do szukania pola – i bot wybierze złe."},
+ 38:{t:"bad",h:"?? Decydujący błąd bota",x:"Goniec ucieka na c2 – na tę samą linię c, na której stoi niebroniony goniec c5. Teraz jedna wieża może zaatakować obydwa naraz.<br><br>Lepsze było <b>19…Bg6</b> albo 19…Bh7: goniec stoi bezpiecznie i nie ma czego wykorzystać."},
+ 39:{t:"good",h:"! Atak na dwie figury na jednej linii",x:"Wieża atakuje gońca na c2, a za nim stoi goniec na c5. Jeśli goniec z c2 ucieknie, wieża zbije c5. Czarne nie mogą uratować obu.<br><br><b>Jak na to wpaść:</b> gdy widzisz dwie figury przeciwnika na jednej linii (kolumnie, rzędzie, przekątnej), od razu sprawdź, czy możesz wstawić na tę linię wieżę, hetmana albo gońca – szczególnie gdy tylna figura nie ma obrony."},
+ 41:{t:"good",h:"Figura przewagi",x:"Zbijasz gońca. Czarne dostały za niego tylko piona b3 – masz lekką figurę więcej i partia jest strategicznie wygrana. Teraz trzeba spokojnie zamienić to na wygraną."},
+ 57:{t:"good",h:"Wymiana wież – dobra technika",x:"Gdy masz figurę więcej, wymiany ci pomagają: im mniej figur na szachownicy, tym bardziej liczy się twoja przewaga i tym mniej przeciwnik ma szans na kontrę."},
+ 61:{t:"info",h:"Długa końcówka",x:"Od tego miejsca dużo manewrujesz. To poprawne, ale z figurą przewagi da się szybciej: aktywny król i atak na słabe piony czarnych zamiast czekania."},
+ 83:{t:"good",h:"# Mat skoczkiem",x:"Skoczek szachuje króla na h5, a ucieczki nie ma: <b>h4 i g4</b> kryje twój król z g3, <b>h6</b> kryje pion g5, a króla nie może zbić piona g5, bo broni go pion h4. Ładny mat lekką figurą i pionami – takie rzeczy trzeba zobaczyć."}
+ }},
+{id:"poziom-41", elo:{w:[1500,1900],b:[1400,1800],why:"Białe: 40 ruchów równej gry bez błędów, dobry plan królem (42. Kh4), przełom 54. f5+ i poprawna technika hetman przeciw pionom. Czarne: solidnie przez większość partii, przegrały przez złą decyzję w końcówce (42…Re6) i spóźnioną kontrgrę – to błąd zrozumienia, a nie prosta strata figury."},
+ tab:"Poziom 41", res:"1-0", white:"Hung", black:"Rival · Level 41", result:"1-0", date:"2026.12.08",
+ meta:"8.12.2026 · Partia szkocka (wariant Lolli) · mat w 77. ruchu",
+ start:"Materiał był równy aż do 42. ruchu. Partię rozstrzygnęła końcówka: wymiana wież 42…Re6? i przełom pionowy 54. f5+!",
+ pgn:"1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nxd4 5. Qxd4 d6 6. Bc4 Qf6 7. Qxf6 Nxf6 8. Nc3 Be7 9. O-O O-O 10. f3 a6 11. Bg5 b5 12. Bxf6 Bxf6 13. Bd5 Rb8 14. Bc6 Bb7 15. Bxb7 Rxb7 16. Rfd1 Bxc3 17. bxc3 Rd8 18. Rab1 c5 19. Rb3 c4 20. Rb2 Rbd7 21. Rd4 d5 22. e5 Re8 23. f4 f6 24. exf6 gxf6 25. Kf2 Kg7 26. Rb1 Kg6 27. g3 h5 28. h3 Kf5 29. Kf3 Re4 30. Rbd1 Rxd4 31. Rxd4 a5 32. g4+ hxg4+ 33. hxg4+ Kg6 34. Kf2 f5 35. g5 Kh5 36. Kg3 Kg6 37. Rd2 Rd6 38. Rh2 Kg7 39. Re2 Kf7 40. Re5 Kg6 41. Re2 Kf7 42. Kh4 Re6 43. Rxe6 Kxe6 44. Kh5 Kf7 45. Kh6 Kg8 46. Kg6 b4 47. Kxf5 bxc3 48. Ke5 Kg7 49. Kxd5 Kg6 50. Ke4 a4 51. a3 Kf7 52. Kf5 Kg7 53. Ke6 Kg6 54. f5+ Kxg5 55. f6 Kf4 56. Ke7 Ke3 57. f7 Kd2 58. f8=Q Kxc2 59. Qf2+ Kb3 60. Qe1 c2 61. Qc1 c3 62. Ke6 Kc4 63. Qxc2 Kd4 64. Qxa4+ Kd3 65. Qd1+ Kc4 66. Qc2 Kd4 67. Kf5 Kc4 68. Ke4 Kb5 69. Kd3 Ka5 70. Kxc3 Kb5 71. Qe4 Ka5 72. Qb4+ Ka6 73. Kc4 Ka7 74. Qb5 Ka8 75. Kc5 Ka7 76. Kc6 Ka8 77. Qb7#",
+ c:{
+ 12:{t:"info",h:"Bot od razu chce wymienić hetmany",x:"Qf6 proponuje wymianę hetmanów już w 6. ruchu. Po 7. Qxf6 Nxf6 pozycja jest równa i spokojna – gra przechodzi w długą partię bez hetmanów, w której liczy się technika."},
+ 25:{t:"good",h:"Ruch z tempem",x:"Goniec z d5 atakuje wieżę na a8 przez puste pola c6 i b7. Czarne muszą stracić ruch na Rb8. Dobry nawyk: szukaj ruchów, które coś atakują i jednocześnie poprawiają figurę."},
+ 32:{t:"info",h:"Goniec za skoczka, ale z psuciem pionów",x:"Bot oddaje gońca za skoczka, żeby zostawić ci zdwojone piony na linii c (po 17. bxc3). Materiał nadal równy, ale twoja struktura na skrzydle hetmańskim jest słabsza – to później da czarnym kontrgrę pionami b i c."},
+ 43:{t:"info",h:"Pion na e5 – przestrzeń, ale trzeba go pilnować",x:"e5 zabiera czarnym pola f6 i d6, ale pion staje się celem (zaraz 22…Re8). Dobrze, że odpowiedziałeś 23. f4 i obroniłeś go pionem, a nie wieżą."},
+ 63:{t:"good",h:"Szach, który odpycha króla",x:"g4+ wymusza wymiany na g4 i po 33. hxg4+ czarny król musi się cofnąć z aktywnego pola f5. W końcówkach wież aktywny król to połowa sukcesu, więc wyganianie go ma sens."},
+ 83:{t:"good",h:"Plan: król wchodzi przez h5",x:"Kh4 to jasny plan – król idzie na h5 i h6, za pion g5, żeby atakować słabego piona f5 od tyłu. Wcześniej (ruchy 36–41) trochę przestawiałeś figury bez planu; to tutaj jest konkret."},
+ 84:{t:"bad",h:"? Wymiana na złą końcówkę pionową",x:"Bot sam proponuje wymianę ostatnich wież. W końcówce pionowej liczy się aktywność króla, a twój król na h4 ma prostą drogę na h5–h6–g6 i do piona f5, podczas gdy czarny król musi pilnować twojego wolnego piona g5.<br><br>Lepiej było trzymać wieże na szachownicy (np. 42…Rd8). <i>Bez silnika nie mam pewności, czy końcówka pionowa była od razu przegrana, ale na pewno była dla czarnych dużo trudniejsza.</i>"},
+ 92:{t:"info",h:"Kontrgra za późno",x:"Czarne próbują zrobić wolnego piona na skrzydle hetmańskim (b4 i bxc3), ale twój król już wchodzi na f5. Do tego nowy pion na c3 jest zablokowany przez twojego piona c2, więc nie może iść do przodu."},
+ 107:{t:"good",h:"! Przełom pionowy",x:"Szach f5+ i po 54…Kxg5 idzie 55. f6. Oddajesz piona g5, ale pion f przechodzi, bo pole f6 broni twój król z e6, a czarny król jest odcięty po złej stronie.<br><br><b>Jak na to wpaść:</b> gdy masz dwa połączone piony przeciw królowi, a twój król stoi tuż obok, sprawdź, czy poświęcenie jednego nie przepuści drugiego. Policz pola – czy król przeciwnika zdąży do pola przemiany (zasada kwadratu)? Tu nie zdążył, bo twój król zabezpieczał drogę piona."},
+ 115:{t:"good",h:"Nowy hetman",x:"Pion f wchodzi na f8. Czarne mają jeszcze dwa piony na linii c i piona a4, ale hetman bez problemu je zatrzyma – trzeba tylko pilnować pól przemiany."},
+ 121:{t:"good",h:"Blokada pola przemiany",x:"Hetman staje na c1, dokładnie przed pionem c2. Teraz pion nie może się przemienić i czarne muszą patrzeć, jak go zbierasz. To podstawowa technika: hetman przeciw pionowi na 7. linii – zablokuj pole przemiany albo stań przed pionem."},
+ 125:{t:"good",h:"Zbierasz piony",x:"Qxc2, a za chwilę Qxa4+. Zostaje hetman i król przeciw prawie gołemu królowi – partia wygrana, został mat."},
+ 153:{t:"good",h:"# Mat hetmanem i królem",x:"Hetman na b7 broniony przez króla z c6, czarny król na a8 nie ma żadnego wolnego pola. Mat zrobiony poprawnie.<br><br><b>Uwaga na pata:</b> przy macie hetmanem łatwo zostawić królowi przeciwnika zero ruchów bez szacha (np. hetman na b6 lub c7 przy królu na a8). Zawsze sprawdź, czy przeciwnik ma jeszcze jakiś legalny ruch, zanim zrobisz ruch, który nie szachuje."}
+ }}
+];
+function pgnOf(G){ return '[White "' + G.white + '"]\n[Black "' + G.black + '"]\n[Result "' + G.result + '"]\n[Date "' + G.date + '"]\n\n' + G.pgn + " " + G.result; }
+
 const $ = id => document.getElementById(id);
 const ENGINE_URLS = [
   "https://unpkg.com/stockfish@19.0.1/bin/stockfish-19-asm.js",
@@ -208,12 +320,13 @@ const ENGINE_URLS = [
   "https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js"
 ];
 const CLASSES = ["Best","Excellent","Good","Inaccuracy","Mistake","Miss","Blunder"];
+const PL = {Best:"Najlepszy",Excellent:"Świetny",Good:"Dobry",Inaccuracy:"Niedokładność",Mistake:"Błąd",Miss:"Przeoczenie",Blunder:"Poważny błąd"};
 const ERRORS = ["Mistake","Miss","Blunder"];
 const GLYPH = {k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
-let state = {mode:"game", game:null, ply:0, flip:false, pos:null};
+let state = {mode:"game", game:null, ply:0, flip:false, pos:null, tab:null};
 let eng = null, cancel = false, busy = false;
 
-/* ---------- maths ---------- */
+/* ---------- matematyka ---------- */
 const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
 const win = cp => 1 / (1 + Math.exp(-0.00368208 * clamp(cp, -1500, 1500)));
 function fmtEval(e){
@@ -252,7 +365,6 @@ function review(g){
     const uci = m.from + m.to + (m.promotion || "");
     return {i, color:m.color, san:m.san, uci, best:g.bests[i], bestSan:g.bestSans[i], loss, cpl, acc, winAfter:win(after), cls:classify(loss, uci === g.bests[i]), label:m.label};
   });
-  /* Miss: the opponent has just erred, and this move lets the chance go without ending up worse. */
   g.rows.forEach((r,i) => {
     const prev = g.rows[i-1];
     if (prev && prev.color !== r.color && ERRORS.indexOf(prev.cls) >= 0 && r.loss > 0.10 && r.winAfter >= 0.40) r.cls = "Miss";
@@ -263,10 +375,15 @@ function review(g){
     CLASSES.forEach(k => counts[k] = 0); rs.forEach(r => counts[r.cls]++);
     g.summary[c] = {accuracy: gameAccuracy(W, rs.map(r=>r.acc)), acpl: rs.length ? rs.reduce((s,r)=>s+r.cpl,0)/rs.length : null, counts, n: rs.length};
   }
-  g.W = W;
+  g.W = W; g.analyzed = true;
+}
+/* wiersze bez silnika: tylko ruchy */
+function plainRows(g){
+  g.rows = g.moves.map((m,i) => ({i, color:m.color, san:m.san, cls:null, label:m.label}));
+  g.analyzed = false;
 }
 
-/* ---------- parsing ---------- */
+/* ---------- parsowanie ---------- */
 function looksLikeFen(t){ return /^\s*([pnbrqkPNBRQK1-8]+\/){7}[pnbrqkPNBRQK1-8]+(\s+[wb](\s+\S+)*)?\s*$/.test(t); }
 function normFen(t){
   const p = t.trim().split(/\s+/);
@@ -296,9 +413,9 @@ function buildGame(pgn){
     const body = pgn.split(/\r?\n/).filter(l => !/^\s*\[/.test(l)).join(" ").replace(/\{[^}]*\}/g," ").replace(/\([^)]*\)/g," ").replace(/\$\d+/g," ").trim();
     ok = c.load_pgn(body, {sloppy:true});
   }
-  if (!ok) throw new Error("This PGN could not be read. Check that it is a complete move list, for example: 1. e4 e5 2. Nf3 Nc6");
+  if (!ok) throw new Error("Nie udało się odczytać PGN. Sprawdź, czy to pełna lista ruchów, np. 1. e4 e5 2. Nf3 Nc6");
   const hist = c.history({verbose:true});
-  if (!hist.length) throw new Error("The PGN has no moves.");
+  if (!hist.length) throw new Error("W PGN nie ma ruchów.");
   const headers = c.header();
   const r = (headers.FEN ? new Chess(headers.FEN) : new Chess());
   const fens = [r.fen()], moves = [];
@@ -308,7 +425,7 @@ function buildGame(pgn){
     moves.push({from:m.from, to:m.to, promotion:m.promotion, san:mv.san, color:mv.color, label:n + (mv.color === "w" ? ". " : "... ") + mv.san});
     fens.push(r.fen());
   }
-  return {headers, fens, moves, evals:[], bests:[], bestSans:[]};
+  return {headers, fens, moves, evals:[], bests:[], bestSans:[], comments:{}};
 }
 function terminalEval(fen){
   const c = new Chess(fen);
@@ -317,7 +434,7 @@ function terminalEval(fen){
   return null;
 }
 
-/* ---------- engine ---------- */
+/* ---------- silnik ---------- */
 function tryEngine(url){
   return new Promise((res, rej) => {
     let w, done = false, name = "";
@@ -338,12 +455,12 @@ function loadEngine(){
   return engLoading;
 }
 async function loadEngineNow(){
-  $("engpill").textContent = "Engine: loading…";
+  $("engpill").textContent = "Silnik: ładowanie…";
   for (const u of ENGINE_URLS){
-    try { eng = await tryEngine(u); break; } catch (e) { /* try the next source */ }
+    try { eng = await tryEngine(u); break; } catch (e) { /* następne źródło */ }
   }
-  if (!eng){ $("engpill").textContent = "Engine: failed to load"; throw new Error("The Stockfish engine could not be loaded in this browser. Check your connection and try again."); }
-  $("engpill").textContent = "Engine: " + (eng.name || "Stockfish") + " (in your browser)";
+  if (!eng){ $("engpill").textContent = "Silnik: nie udało się wczytać"; throw new Error("Nie udało się wczytać silnika Stockfish w tej przeglądarce. Sprawdź połączenie i spróbuj ponownie."); }
+  $("engpill").textContent = "Silnik: " + (eng.name || "Stockfish") + " (w przeglądarce)";
   eng.w.postMessage("ucinewgame");
   return eng;
 }
@@ -372,9 +489,17 @@ function toWhite(line, turn){
   return {cp: s*line.val};
 }
 
-/* ---------- rendering ---------- */
+/* ---------- pamięć analiz (tylko w tej przeglądarce) ---------- */
+function cacheKey(id){ return "szachy-analiza-" + id; }
+function saveCache(id, g, depth){ try { localStorage.setItem(cacheKey(id), JSON.stringify({depth, evals:g.evals, bests:g.bests, bestSans:g.bestSans, n:g.fens.length})); } catch(e){} }
+function loadCache(id, g){
+  try { const d = JSON.parse(localStorage.getItem(cacheKey(id)) || "null"); if (d && d.n === g.fens.length){ g.evals = d.evals; g.bests = d.bests; g.bestSans = d.bestSans; return d.depth; } } catch(e){}
+  return null;
+}
+
+/* ---------- rysowanie ---------- */
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-function chip(cls){ return '<span class="chip c-' + cls.toLowerCase() + '">' + cls + '</span>'; }
+function chip(cls){ return '<span class="chip c-' + cls.toLowerCase() + '">' + PL[cls] + '</span>'; }
 function sqXY(sq){
   let f = sq.charCodeAt(0) - 97, r = 8 - (+sq[1]);
   if (state.flip){ f = 7 - f; r = 7 - r; }
@@ -397,22 +522,40 @@ function drawBoard(fen, hl, arrow){
   $("arrow").innerHTML = svg;
 }
 function setEval(e){
-  $("evalbar").firstElementChild.style.height = (100*win(e.cp)).toFixed(1) + "%";
-  $("evalbar").style.flexDirection = "column";
+  $("evalbar").firstElementChild.style.height = (e ? 100*win(e.cp) : 50).toFixed(1) + "%";
   $("evalbar").style.justifyContent = state.flip ? "flex-start" : "flex-end";
-  $("evaltxt").textContent = fmtEval(e);
+  $("evaltxt").textContent = e ? fmtEval(e) : "";
+}
+function commentHtml(c){
+  if (!c) return "";
+  return '<div class="comment ' + c.t + '"><div class="h">' + c.h + '</div>' + c.x + '</div>';
+}
+function nextCommentPly(){
+  const g = state.game; if (!g) return null;
+  const ks = Object.keys(g.comments).map(Number).sort((a,b)=>a-b);
+  const nx = ks.find(k => k > state.ply);
+  return nx == null ? null : nx;
 }
 function renderPly(){
   const g = state.game, p = state.ply;
   const r = p > 0 ? g.rows[p-1] : null;
-  drawBoard(g.fens[p], r ? [g.moves[p-1].from, g.moves[p-1].to] : null, r && r.cls !== "Best" ? r.best : null);
-  setEval(g.evals[p]);
-  if (!r) $("caption").innerHTML = "Starting position. Use the arrow keys or the buttons to step through the game.";
-  else {
-    let t = '<b style="font-family:var(--mono)">' + esc(r.label) + '</b> ' + chip(r.cls) + '<br>';
-    if (r.cls === "Best") t += "The engine's first choice.";
-    else if (r.cls === "Miss") t += "A missed chance after the opponent's error. Best was <b>" + esc(r.bestSan || r.best) + "</b> (green arrow), worth " + (100*r.loss).toFixed(1) + "% more winning chance.";
-    else t += "Best was <b>" + esc(r.bestSan || r.best) + "</b> (green arrow). This move gave away " + (100*r.loss).toFixed(1) + "% winning chance.";
+  const cm = g.comments[p];
+  drawBoard(g.fens[p], r ? [g.moves[p-1].from, g.moves[p-1].to] : null, g.analyzed && r && r.cls !== "Best" ? r.best : null);
+  setEval(g.analyzed ? g.evals[p] : null);
+  if (!r){
+    $("caption").innerHTML = "Pozycja startowa. Używaj strzałek albo przycisków, a <span style='color:var(--note)'>●&gt;</span> skacze do następnego komentarza." + (g.start ? '<div class="comment"><div class="h">O tej partii</div>' + g.start + '</div>' : "");
+  } else {
+    let t = '<b style="font-family:var(--mono)">' + esc(r.label) + '</b> ' + (r.cls ? chip(r.cls) : "") + commentHtml(cm);
+    if (g.analyzed){
+      let e;
+      if (r.cls === "Best") e = "Silnik: pierwszy wybór silnika.";
+      else if (r.cls === "Miss") e = "Silnik: przeoczona szansa po błędzie przeciwnika. Najlepsze było <b>" + esc(r.bestSan || r.best) + "</b> (zielona strzałka), o " + (100*r.loss).toFixed(1) + "% większa szansa wygranej.";
+      else e = "Silnik: najlepsze było <b>" + esc(r.bestSan || r.best) + "</b> (zielona strzałka). Ten ruch oddał " + (100*r.loss).toFixed(1) + "% szansy wygranej.";
+      t += '<div class="engline">' + e + '</div>';
+    } else if (!cm) {
+      const nx = nextCommentPly();
+      t += '<div class="engline">Brak komentarza do tego ruchu.' + (nx ? ' Następny: <b>' + esc(g.rows[nx-1].label) + '</b>.' : "") + '</div>';
+    }
     $("caption").innerHTML = t;
   }
   document.querySelectorAll("#moves button").forEach(b => b.classList.toggle("cur", +b.dataset.ply === p));
@@ -430,30 +573,61 @@ function renderChart(g){
   d += " L" + CW + "," + CH + " Z";
   let dots = "";
   g.rows.forEach(r => { if (r.cls === "Inaccuracy" || ERRORS.indexOf(r.cls) >= 0)
-    dots += '<circle cx="' + chartX(r.i+1,n).toFixed(1) + '" cy="' + y(g.W[r.i+1]).toFixed(1) + '" r="4" fill="var(--' + r.cls.toLowerCase() + ')" stroke="#fff" stroke-width="1"><title>' + esc(r.label) + " – " + r.cls + '</title></circle>'; });
-  $("chart").innerHTML = '<svg viewBox="0 0 ' + CW + ' ' + CH + '" role="img" aria-label="Evaluation chart"><rect width="' + CW + '" height="' + CH + '" fill="var(--chart-black)"/><path d="' + d + '" fill="var(--chart-white)"/>' +
+    dots += '<circle cx="' + chartX(r.i+1,n).toFixed(1) + '" cy="' + y(g.W[r.i+1]).toFixed(1) + '" r="4" fill="var(--' + r.cls.toLowerCase() + ')" stroke="#fff" stroke-width="1"><title>' + esc(r.label) + " – " + PL[r.cls] + '</title></circle>'; });
+  $("chart").innerHTML = '<svg viewBox="0 0 ' + CW + ' ' + CH + '" role="img" aria-label="Wykres oceny"><rect width="' + CW + '" height="' + CH + '" fill="var(--chart-black)"/><path d="' + d + '" fill="var(--chart-white)"/>' +
     '<line x1="0" x2="' + CW + '" y1="' + CH/2 + '" y2="' + CH/2 + '" stroke="#8a9793" stroke-width="1" stroke-dasharray="4 4"/>' + dots +
     '<line id="marker" y1="0" y2="' + CH + '" x1="0" x2="0" stroke="var(--accent)" stroke-width="2"/></svg>';
+}
+
+/* ---------- szacowane Elo ---------- */
+const EMAX = 4000;
+const eloFromAcpl = a => a == null ? null : clamp(Math.round(3100*Math.exp(-0.01*a)/50)*50, 0, EMAX);
+function eloRow(name, side, rng, engElo){
+  const pct = v => (100*v/EMAX).toFixed(2) + "%";
+  return '<div><div class="who"><span><b>' + esc(name) + '</b> <span class="note">(' + side + ')</span></span>' +
+    '<span class="val">' + (rng ? rng[0] + "–" + rng[1] : "–") + '</span></div>' +
+    '<div class="scale" role="img" aria-label="Przedział ' + (rng ? rng[0] + " do " + rng[1] : "brak") + ' na skali 0–4000">' +
+    (rng ? '<i style="left:' + pct(rng[0]) + ';width:' + pct(rng[1]-rng[0]) + '"></i>' : "") +
+    (engElo != null ? '<b style="left:calc(' + pct(engElo) + ' - 1px)" title="Szacunek z silnika: ' + engElo + '"></b>' : "") + '</div>' +
+    (engElo != null ? '<div class="note" style="margin-top:4px">Szacunek z silnika (pomarańczowa kreska): ok. <b>' + engElo + '</b></div>' : "") + '</div>';
+}
+function renderElo(g, wn, bn){
+  const E = g.elo, ew = g.analyzed ? eloFromAcpl(g.summary.w.acpl) : null, eb = g.analyzed ? eloFromAcpl(g.summary.b.acpl) : null;
+  if (!E && ew == null){ $("elocard").classList.add("hide"); return; }
+  $("elocard").classList.remove("hide");
+  $("elo").innerHTML = eloRow(wn, "białe", E && E.w, ew) + eloRow(bn, "czarne", E && E.b, eb) + '<div class="ticks"><span>0</span><span>1000</span><span>2000</span><span>3000</span><span>4000</span></div>';
+  $("elonote").innerHTML = (E ? "<b>Dlaczego tak:</b> " + E.why + "<br><br>" : "") +
+    "Zielony pasek to mój ręczny szacunek z samych ruchów, bez metadanych (nazwy bota, poziomu). Z jednej partii to bardzo zgrubna ocena – jeden błąd potrafi przesunąć ją o kilkaset punktów. " +
+    (g.analyzed ? "Pomarańczowa kreska pochodzi z silnika: średnia strata (ACPL) przeliczona wzorem Elo ≈ 3100·e<sup>−0,01·ACPL</sup>. To popularne przybliżenie z internetu, a nie oficjalna metoda żadnego serwisu – traktuj je orientacyjnie." : "Po kliknięciu „Analizuj silnikiem” dojdzie drugi szacunek, liczony ze średniej straty na ruch.");
 }
 function renderGame(sourceNote){
   const g = state.game, h = g.headers, S = g.summary;
   $("review").classList.remove("hide"); $("linescard").classList.add("hide");
-  const wn = h.White || "White", bn = h.Black || "Black";
-  $("gametitle").textContent = wn + " vs " + bn + (h.Result ? "  ·  " + h.Result : "");
-  const card = (c, nm, elo) => '<div class="player"><div class="side">' + (c === "w" ? "White" : "Black") + '</div><div class="nm">' + esc(nm) + (elo ? ' <span class="side">(' + esc(elo) + ')</span>' : "") + '</div><div class="acc">' + (S[c].accuracy == null ? "–" : S[c].accuracy.toFixed(1)) + '</div><div class="sub">accuracy · average loss ' + (S[c].acpl == null ? "–" : Math.round(S[c].acpl)) + ' cp</div></div>';
+  const wn = h.White || "Białe", bn = h.Black || "Czarne";
+  $("gametitle").textContent = wn + " – " + bn + (h.Result ? "  ·  " + h.Result : "");
+  $("gamemeta").textContent = g.meta || "";
+  document.querySelectorAll(".eng").forEach(s => s.classList.toggle("hide", !g.analyzed));
+  const card = (c, nm, elo) => '<div class="player"><div class="side">' + (c === "w" ? "Białe" : "Czarne") + '</div><div class="nm">' + esc(nm) + (elo ? ' <span class="side">(' + esc(elo) + ')</span>' : "") + '</div>' +
+    (g.analyzed ? '<div class="acc">' + (S[c].accuracy == null ? "–" : S[c].accuracy.toFixed(1)) + '</div><div class="sub">celność · średnia strata ' + (S[c].acpl == null ? "–" : Math.round(S[c].acpl)) + ' cp</div>' : '<div class="sub">celność: kliknij „Analizuj silnikiem”</div>') + '</div>';
   $("players").innerHTML = card("w", wn, h.WhiteElo) + card("b", bn, h.BlackElo);
-  $("source").textContent = sourceNote;
-  $("counts").innerHTML = '<tr><th>' + esc(wn) + '</th><th></th><th>' + esc(bn) + '</th></tr>' + CLASSES.map(k => '<tr><td>' + S.w.counts[k] + '</td><td>' + chip(k) + '</td><td>' + S.b.counts[k] + '</td></tr>').join("");
-  renderChart(g);
-  const bad = g.rows.filter(r => ERRORS.indexOf(r.cls) >= 0).sort((a,b) => b.loss - a.loss).slice(0,6).sort((a,b) => a.i - b.i);
-  $("moments").innerHTML = bad.length ? bad.map(r => '<li><button data-ply="' + (r.i+1) + '"><span class="mv">' + esc(r.label) + '</span>' + chip(r.cls) + '<span>Eval went from ' + fmtEval(g.evals[r.i]) + ' to ' + fmtEval(g.evals[r.i+1]) + '. Best was ' + esc(r.bestSan || r.best) + '.</span></button></li>').join("") : '<li class="note">No mistakes, misses or blunders found at this depth.</li>';
-  const FIG = {w:{K:"\u265A",Q:"\u265B",R:"\u265C",B:"\u265D",N:"\u265E"}, b:{K:"\u2654",Q:"\u2655",R:"\u2656",B:"\u2657",N:"\u2658"}};
-  const figSan = r => { const f = FIG[r.color][r.san[0]]; return f ? '<span class="fig">' + f + '\uFE0E</span>' + esc(r.san.slice(1)) : esc(r.san); };
-  const btn = r => '<button data-ply="' + (r.i+1) + '" title="' + r.cls + '"><i class="dot c-' + r.cls.toLowerCase() + '"></i><span>' + figSan(r) + '</span></button>';
+  $("source").textContent = sourceNote || "";
+  renderElo(g, wn, bn);
+  const ck = Object.keys(g.comments).map(Number).sort((a,b)=>a-b);
+  $("cmcard").classList.toggle("hide", !ck.length);
+  $("cmlist").innerHTML = ck.map(p => { const c = g.comments[p]; return '<li><button data-ply="' + p + '"><span class="mv">' + esc(g.rows[p-1].label) + '</span><span>' + c.h.replace(/<[^>]+>/g,"") + '</span></button></li>'; }).join("");
+  if (g.analyzed){
+    $("counts").innerHTML = '<tr><th>' + esc(wn) + '</th><th></th><th>' + esc(bn) + '</th></tr>' + CLASSES.map(k => '<tr><td>' + S.w.counts[k] + '</td><td>' + chip(k) + '</td><td>' + S.b.counts[k] + '</td></tr>').join("");
+    renderChart(g);
+    const bad = g.rows.filter(r => ERRORS.indexOf(r.cls) >= 0).sort((a,b) => b.loss - a.loss).slice(0,6).sort((a,b) => a.i - b.i);
+    $("moments").innerHTML = bad.length ? bad.map(r => '<li><button data-ply="' + (r.i+1) + '"><span class="mv">' + esc(r.label) + '</span>' + chip(r.cls) + '<span>Ocena zmieniła się z ' + fmtEval(g.evals[r.i]) + ' na ' + fmtEval(g.evals[r.i+1]) + '. Najlepsze było ' + esc(r.bestSan || r.best) + '.</span></button></li>').join("") : '<li class="note">Na tej głębokości silnik nie znalazł błędów.</li>';
+  } else { $("chart").innerHTML = ""; }
+  const FIG = {w:{K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞"}, b:{K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘"}};
+  const figSan = r => { const f = FIG[r.color][r.san[0]]; return f ? '<span class="fig">' + f + '︎</span>' + esc(r.san.slice(1)) : esc(r.san); };
+  const btn = r => '<button data-ply="' + (r.i+1) + '" title="' + (r.cls ? PL[r.cls] : "") + '">' + (r.cls ? '<i class="dot c-' + r.cls.toLowerCase() + '"></i>' : "") + '<span>' + figSan(r) + '</span>' + (g.comments[r.i+1] ? '<span class="cm">●</span>' : "") + '</button>';
   let mh = "", k = 0;
   while (k < g.rows.length){
     const r = g.rows[k], no = g.fens[r.i].split(" ")[5];
-    if (r.color === "b"){ mh += '<div class="mrow"><span class="n">' + no + '.</span><span>\u2026</span>' + btn(r) + '</div>'; k++; }
+    if (r.color === "b"){ mh += '<div class="mrow"><span class="n">' + no + '.</span><span>…</span>' + btn(r) + '</div>'; k++; }
     else { const nx = g.rows[k+1]; mh += '<div class="mrow"><span class="n">' + no + '.</span>' + btn(r) + (nx ? btn(nx) : '<span></span>') + '</div>'; k += 2; }
   }
   $("moves").innerHTML = mh;
@@ -464,45 +638,71 @@ function renderPosition(){
   $("review").classList.add("hide"); $("linescard").classList.remove("hide");
   drawBoard(p.fen, null, p.lines.length ? p.lines[0].pv[0] : null);
   setEval(p.eval);
-  $("caption").innerHTML = (p.fen.split(" ")[1] === "w" ? "White" : "Black") + " to move. " + (p.over ? "The game is over in this position." : "Best move: <b>" + esc(p.lines.length ? pvSan(p.fen, p.lines[0].pv, 1) : "–") + "</b> (green arrow).");
-  $("lines").innerHTML = p.lines.map(l => '<div><b>' + fmtEval(l.eval) + '</b><span>' + esc(pvSan(p.fen, l.pv, 10)) + '</span></div>').join("") || '<span class="note">No legal moves.</span>';
+  $("caption").innerHTML = (p.fen.split(" ")[1] === "w" ? "Ruch białych. " : "Ruch czarnych. ") + (p.over ? "Partia w tej pozycji jest zakończona." : "Najlepszy ruch: <b>" + esc(p.lines.length ? pvSan(p.fen, p.lines[0].pv, 1) : "–") + "</b> (zielona strzałka).");
+  $("lines").innerHTML = p.lines.map(l => '<div><b>' + fmtEval(l.eval) + '</b><span>' + esc(pvSan(p.fen, l.pv, 10)) + '</span></div>').join("") || '<span class="note">Brak legalnych ruchów.</span>';
 }
 function goTo(p){
   if (state.mode !== "game" || !state.game) return;
   state.ply = clamp(p, 0, state.game.fens.length-1); renderPly();
 }
 
-/* ---------- actions ---------- */
+/* ---------- zakładki ---------- */
+function renderTabs(){
+  $("tabs").innerHTML = GAMES.map(G => '<button data-tab="' + G.id + '" class="' + (state.tab === G.id ? "on" : "") + '">' + esc(G.tab) + '<span class="res">' + esc(G.res) + '</span></button>').join("") +
+    '<button data-tab="wlasna" class="' + (state.tab === "wlasna" ? "on" : "") + '">+ Własna partia</button>';
+}
+function openTab(id){
+  const G = GAMES.find(x => x.id === id);
+  if (busy){ cancel = true; if (eng) eng.w.postMessage("stop"); }
+  state.tab = G ? G.id : "wlasna"; renderTabs();
+  if (!G){
+    state.game = null; state.mode = "game"; $("input").value = ""; $("inputbox").open = true;
+    showEmpty(); setStatus(""); return;
+  }
+  const g = buildGame(pgnOf(G));
+  g.comments = G.c; g.start = G.start; g.meta = G.meta; g.tabId = G.id; g.elo = G.elo;
+  const d = loadCache(G.id, g);
+  if (d){ review(g); } else plainRows(g);
+  state.mode = "game"; state.game = g; state.ply = 0;
+  $("input").value = pgnOf(G); $("inputbox").open = false;
+  renderGame(d ? "Analiza silnikiem na głębokości " + d + " (zapisana w tej przeglądarce)." : "");
+  setStatus(d ? "" : "Komentarze są gotowe. Ocenę każdego ruchu doda „Analizuj silnikiem”.");
+}
+
+/* ---------- akcje ---------- */
 function setStatus(t, err){ $("status").textContent = t; $("status").classList.toggle("err", !!err); }
 function setBusy(b){ busy = b; $("go").disabled = b; $("stop").classList.toggle("hide", !b); $("bar").style.display = b ? "block" : "none"; if (!b) $("bar").firstElementChild.style.width = "0"; }
 async function analyze(){
   const text = $("input").value.trim();
-  if (!text){ setStatus("Paste a PGN or a FEN first.", true); return; }
-  if (typeof Chess === "undefined"){ setStatus("The chess rules library did not load. Check your connection and reload the page.", true); return; }
+  if (!text){ setStatus("Najpierw wklej PGN albo FEN.", true); return; }
+  if (typeof Chess === "undefined"){ setStatus("Nie wczytała się biblioteka zasad szachów. Sprawdź połączenie i odśwież stronę.", true); return; }
   const depth = +$("depth").value;
+  const G = GAMES.find(x => x.id === state.tab);
+  const isTab = G && text === pgnOf(G).trim();
   cancel = false;
   try {
     if (looksLikeFen(text)){
       const fen = normFen(text), c = new Chess();
-      if (!c.load(fen)) throw new Error("This FEN is not a legal position.");
-      setBusy(true); setStatus("Loading the engine…");
+      if (!c.load(fen)) throw new Error("Ten FEN nie jest legalną pozycją.");
+      setBusy(true); setStatus("Wczytuję silnik…");
       const over = terminalEval(fen);
       let lines = [], ev = over || {cp:0};
       if (!over){
-        await loadEngine(); setStatus("Analyzing the position…");
+        await loadEngine(); setStatus("Analizuję pozycję…");
         const r = await search(fen, depth, 3), turn = c.turn();
         lines = Object.keys(r.lines).sort((a,b)=>a-b).map(k => ({pv:r.lines[k].pv, eval:toWhite(r.lines[k], turn)}));
         if (lines.length) ev = lines[0].eval;
       }
       state.mode = "pos"; state.pos = {fen, lines, eval:ev, over:!!over};
-      renderPosition(); setStatus(cancel ? "Stopped early. Showing the last result." : "Done. Depth " + depth + ".");
+      renderPosition(); setStatus(cancel ? "Przerwano. Pokazuję ostatni wynik." : "Gotowe. Głębokość " + depth + ".");
     } else {
       const g = buildGame(text);
-      setBusy(true); setStatus("Loading the engine…");
+      if (isTab){ g.comments = G.c; g.start = G.start; g.meta = G.meta; g.tabId = G.id; g.elo = G.elo; }
+      setBusy(true); setStatus("Wczytuję silnik…");
       await loadEngine();
       const n = g.fens.length, t0 = Date.now();
       for (let i = 0; i < n; i++){
-        if (cancel) throw new Error("Stopped before the review was finished.");
+        if (cancel) throw new Error("Przerwano przed końcem analizy.");
         const over = terminalEval(g.fens[i]);
         if (over){ g.evals.push(over); g.bests.push(null); }
         else {
@@ -512,21 +712,22 @@ async function analyze(){
         g.bestSans.push(i < n-1 ? sanOf(g.fens[i], g.bests[i]) : null);
         const left = Math.round((Date.now()-t0)/(i+1)*(n-i-1)/1000);
         $("bar").firstElementChild.style.width = (100*(i+1)/n).toFixed(1) + "%";
-        setStatus("Analyzing position " + (i+1) + " of " + n + (i > 2 ? " · about " + left + " s left" : ""));
+        setStatus("Analizuję pozycję " + (i+1) + " z " + n + (i > 2 ? " · zostało ok. " + left + " s" : ""));
       }
       review(g);
+      if (isTab) saveCache(G.id, g, depth);
       state.mode = "game"; state.game = g; state.ply = 0; $("inputbox").open = false;
-      renderGame("Analyzed with " + (eng.name || "Stockfish") + " at depth " + depth + ", running in your browser.");
-      setStatus("Done. " + g.moves.length + " moves reviewed in " + Math.round((Date.now()-t0)/1000) + " s.");
+      renderGame("Analiza: " + (eng.name || "Stockfish") + ", głębokość " + depth + ", liczona w twojej przeglądarce.");
+      setStatus("Gotowe. Przeanalizowano " + g.moves.length + " ruchów w " + Math.round((Date.now()-t0)/1000) + " s.");
     }
   } catch (e) { setStatus(e.message || String(e), true); }
   setBusy(false);
 }
 function showEmpty(){
   $("review").classList.add("hide"); $("linescard").classList.add("hide");
-  if (typeof Chess === "undefined"){ setStatus("The chess rules library did not load. Check your connection and reload the page.", true); return; }
+  if (typeof Chess === "undefined"){ setStatus("Nie wczytała się biblioteka zasad szachów. Sprawdź połączenie i odśwież stronę.", true); return; }
   drawBoard(new Chess().fen(), null, null); setEval({cp:0}); $("evaltxt").textContent = "";
-  $("caption").textContent = "Paste a PGN or a FEN on the right and press Analyze.";
+  $("caption").textContent = "Wklej PGN albo FEN po prawej i kliknij „Analizuj silnikiem”.";
 }
 
 $("go").addEventListener("click", () => { if (!busy) analyze(); });
@@ -535,8 +736,14 @@ $("first").addEventListener("click", () => goTo(0));
 $("prev").addEventListener("click", () => goTo(state.ply-1));
 $("next").addEventListener("click", () => goTo(state.ply+1));
 $("last").addEventListener("click", () => goTo(1e9));
+$("nextc").addEventListener("click", () => { const nx = nextCommentPly(); goTo(nx == null ? 1e9 : nx); });
 $("flip").addEventListener("click", () => { state.flip = !state.flip; if (state.mode === "game" && state.game) renderPly(); else if (state.mode === "pos" && state.pos) renderPosition(); else showEmpty(); });
-document.addEventListener("click", e => { const b = e.target.closest("[data-ply]"); if (b) goTo(+b.dataset.ply); });
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-tab]");
+  if (t){ if (location.hash !== "#" + t.dataset.tab) location.hash = t.dataset.tab; else openTab(t.dataset.tab); return; }
+  const b = e.target.closest("[data-ply]"); if (b) goTo(+b.dataset.ply);
+});
+window.addEventListener("hashchange", () => { try { openTab(location.hash.slice(1)); } catch (e) { setStatus(e.message || String(e), true); } });
 $("chart").addEventListener("click", e => {
   const g = state.game; if (!g) return;
   const r = $("chart").getBoundingClientRect();
@@ -547,7 +754,10 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft"){ goTo(state.ply-1); e.preventDefault(); }
   if (e.key === "ArrowRight"){ goTo(state.ply+1); e.preventDefault(); }
 });
-try { showEmpty(); } catch (e) { setStatus(e.message || String(e), true); }
+try {
+  if (typeof Chess === "undefined") showEmpty();
+  else { const h = location.hash.slice(1); openTab(h && (h === "wlasna" || GAMES.some(G => G.id === h)) ? h : GAMES[GAMES.length-1].id); }
+} catch (e) { setStatus(e.message || String(e), true); }
 loadEngine().catch(() => {});
 </script>
 </body>
