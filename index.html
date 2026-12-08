@@ -4,40 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Analiza partii szachowych</title>
-<meta name="claude:search" content="Przeglądarka i analiza partii szachowych z zakładkami dla kolejnych partii z botami. Każda partia ma szachownicę, listę ruchów i komentarze trenera przy ważnych ruchach, a silnik Stockfish w przeglądarce może dodać ocenę każdego ruchu, wykres przewagi, celność graczy i szacowane Elo z samych ruchów. Przypomina tryb analizy partii na serwisach szachowych.">
+<meta name="claude:search" content="Ciemna, fioletowa przeglądarka i analiza partii szachowych z zakładkami dla kolejnych partii z botami. Każda partia ma szachownicę, listę ruchów i komentarze trenera przy ważnych ruchach, a silnik Stockfish w przeglądarce może dodać ocenę każdego ruchu, wykres przewagi, celność graczy i szacowane Elo z samych ruchów. Przypomina tryb analizy partii na serwisach szachowych.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: notes trenera szachowego, rzeczowy 
-   IDEA: zeszyt partii z zakładkami, w każdej szachownica i komentarze
-   PICTURE: szachownica z paskiem oceny
-   COLOUR and TYPE: zielony akcent, pomarańczowe kropki komentarzy; Outfit + IBM Plex
-   LAYOUT: zakładki partii u góry, szachownica z lewej, komentarz i analiza z prawej */
+/* VOICE: nocny pokój do analizy, spokojny i skupiony
+   IDEA: ekran analizy w stylu aplikacji szachowej – ciemne tło, fioletowa szachownica
+   PICTURE: duża szachownica w odcieniach indygo z paskiem oceny
+   COLOUR and TYPE: grafit, indygo, fioletowy akcent, pomarańczowe kropki komentarzy; Outfit + Inter
+   LAYOUT: zakładki-pigułki u góry, szachownica z lewej, karty po prawej */
 :root{
-  --bg:#f2f5f4; --surface:#ffffff; --ink:#16211f; --muted:#5a6966; --line:#d7dedc; --accent:#0f6e63; --accent-ink:#ffffff; --note:#e8641c;
-  --sq-light:#e6eae1; --sq-dark:#7c9a90; --sq-hl:rgba(240,196,60,.55);
-  --chart-white:#f4f6f5; --chart-black:#39443f;
-  --best:#2f8f43; --excellent:#55a567; --good:#7e9a86; --inaccuracy:#c99a10; --mistake:#dd7718; --miss:#e0567c; --blunder:#cf3636;
+  --bg:#0f0f12; --surface:#1b1b21; --surface2:#24242c; --ink:#f3f3f6; --muted:#9a9aab; --line:#2e2e38; --accent:#7c5cff; --accent-ink:#ffffff; --note:#ff8a3d;
+  --sq-light:#a7a9cc; --sq-dark:#5245c4; --sq-hl:rgba(255,212,84,.5);
+  --chart-white:#ecebf5; --chart-black:#24242c;
+  --best:#3fbf6b; --excellent:#6ccf8a; --good:#8c95b8; --inaccuracy:#e8b22a; --mistake:#f08a2e; --miss:#f0608f; --blunder:#ef4b4b;
   --cell:max(34px,min(calc((100vh - 240px)/8),calc((66vw - 70px)/8)));
   --display:"Outfit","Segoe UI",system-ui,sans-serif;
-  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --body:"Inter","Segoe UI",system-ui,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#101615; --surface:#19211f; --ink:#e7eeec; --muted:#93a29f; --line:#2a3533; --accent:#4cc0ae; --accent-ink:#06211d;
-    --sq-light:#c9d1c6; --sq-dark:#5f7d73; --chart-white:#e3e8e6; --chart-black:#0b0f0e;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#101615; --surface:#19211f; --ink:#e7eeec; --muted:#93a29f; --line:#2a3533; --accent:#4cc0ae; --accent-ink:#06211d;
-  --sq-light:#c9d1c6; --sq-dark:#5f7d73; --chart-white:#e3e8e6; --chart-black:#0b0f0e;
   color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#f3f2f8; --surface:#ffffff; --surface2:#ecebf5; --ink:#17161f; --muted:#5d5c6e; --line:#dcdae8; --accent:#6a48f5; --accent-ink:#ffffff;
+  --chart-white:#ffffff; --chart-black:#3a3950;
+  color-scheme:light;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+.card{border-radius:14px!important;background:var(--surface)!important;border-color:var(--line)!important}
+select,button{border-radius:10px!important;background:var(--surface2)!important;border-color:var(--line)!important;min-height:40px}
+button.primary{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--accent-ink)!important;padding:9px 18px!important;box-shadow:0 4px 14px rgba(124,92,255,.35)}
+button.primary:hover{filter:brightness(1.1)}
+.tabs button{border-radius:999px!important}
+.tabs button.on{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
+.board{border:0!important;border-radius:10px!important;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.moves button.cur{background:var(--accent)!important;color:#fff!important}
+textarea{background:var(--bg)!important;border-radius:10px!important}
+.pill.wasm{border-color:var(--best);color:var(--best)}.pill.slow{border-color:var(--mistake);color:var(--mistake)}
 .wrap{max-width:1800px;margin:0 auto;padding:14px 16px 40px;display:flex;flex-direction:column;gap:16px}
 header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
 h1{font-family:var(--display);font-weight:700;font-size:28px;margin:0}
@@ -156,6 +160,7 @@ details p{margin:8px 0 0;max-width:65ch}
           <button id="last" aria-label="Koniec">&gt;|</button>
           <button id="nextc" aria-label="Następny komentarz" title="Następny komentarz"><span style="color:var(--note)">●</span>&gt;</button>
           <button id="flip">Obróć</button>
+          <button id="snd" aria-pressed="true">Dźwięk: wł.</button>
           <span class="evaltxt" id="evaltxt"></span>
         </div>
         <div class="caption" id="caption"></div>
@@ -171,10 +176,12 @@ details p{margin:8px 0 0;max-width:65ch}
     <details class="inputbox" id="inputbox" open><summary>Wklej PGN (całą partię) albo FEN (jedną pozycję)</summary>
     <textarea id="input" spellcheck="false" aria-label="PGN albo FEN" placeholder="1. e4 e5 2. Nf3 Nc6 ...   albo   rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"></textarea></details>
     <div class="controls">
-      <label for="depth">Głębokość</label>
-      <select id="depth">
-        <option value="8">8 (najszybciej)</option><option value="10">10</option><option value="12" selected>12</option>
-        <option value="14">14</option><option value="16">16 (wolno)</option>
+      <label for="mode">Limit na pozycję</label>
+      <select id="mode">
+        <option value="movetime 100">0,1 s (najszybciej)</option><option value="movetime 300" selected>0,3 s</option>
+        <option value="movetime 1000">1 s</option><option value="movetime 3000">3 s (dokładnie)</option>
+        <option value="depth 10">głębokość 10</option><option value="depth 12">głębokość 12</option>
+        <option value="depth 16">głębokość 16</option><option value="depth 20">głębokość 20 (bardzo wolno)</option>
       </select>
       <button class="primary" id="go">Analizuj silnikiem</button>
       <button id="stop" class="hide">Stop</button>
@@ -311,13 +318,17 @@ const GAMES = [
 function pgnOf(G){ return '[White "' + G.white + '"]\n[Black "' + G.black + '"]\n[Result "' + G.result + '"]\n[Date "' + G.date + '"]\n\n' + G.pgn + " " + G.result; }
 
 const $ = id => document.getElementById(id);
-const ENGINE_URLS = [
-  "https://unpkg.com/stockfish@19.0.1/bin/stockfish-19-asm.js",
-  "https://unpkg.com/stockfish@19.0.1/src/stockfish-19-asm.js",
-  "https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-asm.js",
-  "https://unpkg.com/stockfish@18.0.8/bin/stockfish-18-asm.js",
-  "https://unpkg.com/stockfish@18.0.8/src/stockfish-18-asm.js",
-  "https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js"
+const U19 = "https://unpkg.com/stockfish@19.0.1/", J19 = "https://cdn.jsdelivr.net/npm/stockfish@19.0.1/", U18 = "https://unpkg.com/stockfish@18.0.8/";
+const ENGINES = [
+  {kind:"WASM", js:U19+"bin/stockfish-19-lite-single.js", wasm:U19+"bin/stockfish-19-lite-single.wasm"},
+  {kind:"WASM", js:J19+"bin/stockfish-19-lite-single.js", wasm:J19+"bin/stockfish-19-lite-single.wasm"},
+  {kind:"WASM", js:U19+"src/stockfish-19-lite-single.js", wasm:U19+"src/stockfish-19-lite-single.wasm"},
+  {kind:"WASM", js:U18+"bin/stockfish-18-lite-single.js", wasm:U18+"bin/stockfish-18-lite-single.wasm"},
+  {kind:"asm.js", js:U19+"bin/stockfish-19-asm.js"},
+  {kind:"asm.js", js:U19+"src/stockfish-19-asm.js"},
+  {kind:"asm.js", js:J19+"bin/stockfish-19-asm.js"},
+  {kind:"asm.js", js:U18+"bin/stockfish-18-asm.js"},
+  {kind:"asm.js", js:"https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js"}
 ];
 const CLASSES = ["Best","Excellent","Good","Inaccuracy","Mistake","Miss","Blunder"];
 const PL = {Best:"Najlepszy",Excellent:"Świetny",Good:"Dobry",Inaccuracy:"Niedokładność",Mistake:"Błąd",Miss:"Przeoczenie",Blunder:"Poważny błąd"};
@@ -435,17 +446,18 @@ function terminalEval(fen){
 }
 
 /* ---------- silnik ---------- */
-function tryEngine(url){
+function tryEngine(E){
   return new Promise((res, rej) => {
     let w, done = false, name = "";
-    try { w = new Worker(URL.createObjectURL(new Blob(["importScripts(" + JSON.stringify(url) + ");"], {type:"text/javascript"}))); }
+    const boot = (E.wasm ? "self.Module={locateFile:function(p){return /\\.wasm$/.test(p)?" + JSON.stringify(E.wasm) + ":p}};" : "") + "importScripts(" + JSON.stringify(E.js) + ");";
+    try { w = new Worker(URL.createObjectURL(new Blob([boot], {type:"text/javascript"})) + (E.wasm ? "#" + E.wasm : "")); }
     catch (e) { return rej(e); }
-    const fin = (err) => { if (done) return; done = true; clearTimeout(t); clearInterval(iv); if (err){ try{w.terminate()}catch(e){} rej(err); } else res({w, name}); };
-    const t = setTimeout(() => fin(new Error("timeout")), 40000);
+    const fin = (err) => { if (done) return; done = true; clearTimeout(t); clearInterval(iv); if (err){ try{w.terminate()}catch(e){} rej(err); } else res({w, name, kind:E.kind}); };
+    const t = setTimeout(() => fin(new Error("timeout")), E.wasm ? 15000 : 40000);
     w.onerror = e => { if (e.preventDefault) e.preventDefault(); fin(new Error(e.message || "load error")); };
     w.onmessage = e => { const l = String(e.data); if (l.indexOf("id name ") === 0) name = l.slice(8).trim(); if (l.indexOf("uciok") === 0) fin(); };
     w.postMessage("uci");
-    const iv = setInterval(() => w.postMessage("uci"), 3000);
+    const iv = setInterval(() => { try { w.postMessage("uci"); } catch(e){} }, 3000);
   });
 }
 let engLoading = null;
@@ -456,15 +468,17 @@ function loadEngine(){
 }
 async function loadEngineNow(){
   $("engpill").textContent = "Silnik: ładowanie…";
-  for (const u of ENGINE_URLS){
-    try { eng = await tryEngine(u); break; } catch (e) { /* następne źródło */ }
+  for (const E of ENGINES){
+    $("engpill").textContent = "Silnik: ładowanie (" + E.kind + ")…";
+    try { eng = await tryEngine(E); break; } catch (e) { /* następne źródło */ }
   }
   if (!eng){ $("engpill").textContent = "Silnik: nie udało się wczytać"; throw new Error("Nie udało się wczytać silnika Stockfish w tej przeglądarce. Sprawdź połączenie i spróbuj ponownie."); }
-  $("engpill").textContent = "Silnik: " + (eng.name || "Stockfish") + " (w przeglądarce)";
+  $("engpill").textContent = "Silnik: " + (eng.name || "Stockfish") + (eng.kind === "WASM" ? " · WASM (szybki)" : " · asm.js (wolny, awaryjny)");
+  $("engpill").classList.add(eng.kind === "WASM" ? "wasm" : "slow");
   eng.w.postMessage("ucinewgame");
   return eng;
 }
-function search(fen, depth, multipv){
+function search(fen, lim, multipv){
   return new Promise(res => {
     const lines = {};
     eng.w.onmessage = e => {
@@ -474,12 +488,12 @@ function search(fen, depth, multipv){
         const mp = +((l.match(/ multipv (\d+)/) || [0,1])[1]);
         if (s && (!bound || !lines[mp])) lines[mp] = {type:s[1], val:+s[2], depth:+((l.match(/ depth (\d+)/)||[0,0])[1]), pv:l.split(" pv ")[1].trim().split(/\s+/)};
       } else if (l.indexOf("bestmove") === 0){
-        res({best:l.split(/\s+/)[1], lines});
+        res({best:l.split(/\s+/)[1], lines, depth:(lines[1] && lines[1].depth) || 0});
       }
     };
     eng.w.postMessage("setoption name MultiPV value " + multipv);
     eng.w.postMessage("position fen " + fen);
-    eng.w.postMessage("go depth " + depth);
+    eng.w.postMessage("go " + lim);
   });
 }
 function toWhite(line, turn){
@@ -641,9 +655,41 @@ function renderPosition(){
   $("caption").innerHTML = (p.fen.split(" ")[1] === "w" ? "Ruch białych. " : "Ruch czarnych. ") + (p.over ? "Partia w tej pozycji jest zakończona." : "Najlepszy ruch: <b>" + esc(p.lines.length ? pvSan(p.fen, p.lines[0].pv, 1) : "–") + "</b> (zielona strzałka).");
   $("lines").innerHTML = p.lines.map(l => '<div><b>' + fmtEval(l.eval) + '</b><span>' + esc(pvSan(p.fen, l.pv, 10)) + '</span></div>').join("") || '<span class="note">Brak legalnych ruchów.</span>';
 }
+/* ---------- dźwięki (syntezowane, bez plików) ---------- */
+let AC = null, soundOn = true;
+try { soundOn = localStorage.getItem("szachy-dzwiek") !== "0"; } catch(e){}
+function knock(t0, freq, gain, len){
+  const n = Math.floor(AC.sampleRate*len), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/n, 6);
+  const src = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain();
+  src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = freq; bp.Q.value = 2.2; g.gain.value = gain;
+  src.connect(bp).connect(g).connect(AC.destination); src.start(t0);
+}
+function tone(t0, f, len, gain){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0+len);
+  o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0+len);
+}
+function playFor(san){
+  if (!soundOn) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const t = AC.currentTime + 0.01;
+    if (/#/.test(san)){ knock(t, 1500, 1.4, .09); tone(t+.05, 523, .5, .18); tone(t+.18, 659, .5, .16); tone(t+.31, 784, .7, .16); }
+    else if (/\+/.test(san)){ knock(t, 1600, 1.3, .08); tone(t+.03, 880, .25, .12); }
+    else if (/^O-O/.test(san)){ knock(t, 1700, 1.1, .07); knock(t+.09, 1500, 1.1, .07); }
+    else if (/x/.test(san)){ knock(t, 1100, 1.8, .11); knock(t+.025, 2400, .6, .05); }
+    else if (/=/.test(san)){ knock(t, 1700, 1.2, .08); tone(t+.04, 1046, .3, .12); }
+    else knock(t, 1800, 1.2, .08);
+  } catch(e){}
+}
+function syncSnd(){ $("snd").textContent = "Dźwięk: " + (soundOn ? "wł." : "wył."); $("snd").setAttribute("aria-pressed", soundOn); }
 function goTo(p){
   if (state.mode !== "game" || !state.game) return;
+  const prev = state.ply;
   state.ply = clamp(p, 0, state.game.fens.length-1); renderPly();
+  if (state.ply !== prev && state.ply > 0 && (state.ply === prev + 1 || Math.abs(state.ply - prev) > 1)) playFor(state.game.moves[state.ply-1].san);
 }
 
 /* ---------- zakładki ---------- */
@@ -665,7 +711,7 @@ function openTab(id){
   if (d){ review(g); } else plainRows(g);
   state.mode = "game"; state.game = g; state.ply = 0;
   $("input").value = pgnOf(G); $("inputbox").open = false;
-  renderGame(d ? "Analiza silnikiem na głębokości " + d + " (zapisana w tej przeglądarce)." : "");
+  renderGame(d ? "Analiza silnikiem: " + d + " (zapisana w tej przeglądarce)." : "");
   setStatus(d ? "" : "Komentarze są gotowe. Ocenę każdego ruchu doda „Analizuj silnikiem”.");
 }
 
@@ -676,7 +722,8 @@ async function analyze(){
   const text = $("input").value.trim();
   if (!text){ setStatus("Najpierw wklej PGN albo FEN.", true); return; }
   if (typeof Chess === "undefined"){ setStatus("Nie wczytała się biblioteka zasad szachów. Sprawdź połączenie i odśwież stronę.", true); return; }
-  const depth = +$("depth").value;
+  const lim = $("mode").value, limTxt = $("mode").selectedOptions[0].textContent.replace(/\s*\(.*\)/,"");
+  let depths = [];
   const G = GAMES.find(x => x.id === state.tab);
   const isTab = G && text === pgnOf(G).trim();
   cancel = false;
@@ -689,12 +736,12 @@ async function analyze(){
       let lines = [], ev = over || {cp:0};
       if (!over){
         await loadEngine(); setStatus("Analizuję pozycję…");
-        const r = await search(fen, depth, 3), turn = c.turn();
+        const r = await search(fen, lim, 3), turn = c.turn();
         lines = Object.keys(r.lines).sort((a,b)=>a-b).map(k => ({pv:r.lines[k].pv, eval:toWhite(r.lines[k], turn)}));
         if (lines.length) ev = lines[0].eval;
       }
       state.mode = "pos"; state.pos = {fen, lines, eval:ev, over:!!over};
-      renderPosition(); setStatus(cancel ? "Przerwano. Pokazuję ostatni wynik." : "Gotowe. Głębokość " + depth + ".");
+      renderPosition(); setStatus(cancel ? "Przerwano. Pokazuję ostatni wynik." : "Gotowe (" + limTxt + ").");
     } else {
       const g = buildGame(text);
       if (isTab){ g.comments = G.c; g.start = G.start; g.meta = G.meta; g.tabId = G.id; g.elo = G.elo; }
@@ -706,18 +753,20 @@ async function analyze(){
         const over = terminalEval(g.fens[i]);
         if (over){ g.evals.push(over); g.bests.push(null); }
         else {
-          const r = await search(g.fens[i], depth, 1);
+          const r = await search(g.fens[i], lim, 1); if (r.depth) depths.push(r.depth);
           g.evals.push(toWhite(r.lines[1], g.fens[i].split(" ")[1])); g.bests.push(r.best);
         }
         g.bestSans.push(i < n-1 ? sanOf(g.fens[i], g.bests[i]) : null);
         const left = Math.round((Date.now()-t0)/(i+1)*(n-i-1)/1000);
         $("bar").firstElementChild.style.width = (100*(i+1)/n).toFixed(1) + "%";
-        setStatus("Analizuję pozycję " + (i+1) + " z " + n + (i > 2 ? " · zostało ok. " + left + " s" : ""));
+        setStatus("Analizuję pozycję " + (i+1) + " z " + n + (depths.length ? " · głębokość " + depths[depths.length-1] : "") + (i > 2 ? " · zostało ok. " + left + " s" : ""));
       }
       review(g);
-      if (isTab) saveCache(G.id, g, depth);
+      const avgD = depths.length ? Math.round(depths.reduce((a,b)=>a+b,0)/depths.length) : null;
+      const desc = limTxt + (avgD ? ", średnio głębokość " + avgD : "");
+      if (isTab) saveCache(G.id, g, desc);
       state.mode = "game"; state.game = g; state.ply = 0; $("inputbox").open = false;
-      renderGame("Analiza: " + (eng.name || "Stockfish") + ", głębokość " + depth + ", liczona w twojej przeglądarce.");
+      renderGame("Analiza: " + (eng.name || "Stockfish") + " (" + eng.kind + "), " + desc + ", liczona w twojej przeglądarce.");
       setStatus("Gotowe. Przeanalizowano " + g.moves.length + " ruchów w " + Math.round((Date.now()-t0)/1000) + " s.");
     }
   } catch (e) { setStatus(e.message || String(e), true); }
@@ -736,6 +785,8 @@ $("first").addEventListener("click", () => goTo(0));
 $("prev").addEventListener("click", () => goTo(state.ply-1));
 $("next").addEventListener("click", () => goTo(state.ply+1));
 $("last").addEventListener("click", () => goTo(1e9));
+$("snd").addEventListener("click", () => { soundOn = !soundOn; try { localStorage.setItem("szachy-dzwiek", soundOn ? "1" : "0"); } catch(e){} syncSnd(); if (soundOn) playFor("e4"); });
+syncSnd();
 $("nextc").addEventListener("click", () => { const nx = nextCommentPly(); goTo(nx == null ? 1e9 : nx); });
 $("flip").addEventListener("click", () => { state.flip = !state.flip; if (state.mode === "game" && state.game) renderPly(); else if (state.mode === "pos" && state.pos) renderPosition(); else showEmpty(); });
 document.addEventListener("click", e => {
